@@ -267,7 +267,8 @@ class XuanCanvas:
 
         footprints = [brush_footprint(float(p), float(t), self.spec) for p, t in zip(press, tilts)]
         max_r_mm = max((maj * 0.5 for maj, _ in footprints), default=1.0)
-        pad_mm = max_r_mm + 1.8 + st.water * 3.5
+        wet_bleed_mm = 0.35 + st.water * (1.2 + 7.5 * (max(0.0, st.water - 0.45) ** 1.35))
+        pad_mm = max_r_mm + 2.5 + wet_bleed_mm * 2.6
         px = self.px_per_mm
 
         x0 = max(0, int(math.floor((float(pts[:, 0].min()) - pad_mm) * px)))
@@ -308,17 +309,27 @@ class XuanCanvas:
         local_wet = self.wetness[sl]
         eff_water = float(st.water) + 0.45 * float(np.mean(local_wet[mask > 0.1])) if float(local_wet.max()) > 0.02 else float(st.water)
 
-        # 1. Organic capillary edge & fiber bleed
-        blur_sigma = 0.55 + eff_water * px * 0.68
-        m = cv2.GaussianBlur(mask, (0, 0), blur_sigma) if blur_sigma > 0.12 else mask.copy()
-        support = np.clip(m * (10.0 / (1.0 + 1.2 * eff_water)), 0.0, 1.0)
+        # 1. Organic capillary edge & physical millimeter-scaled wet wash feathering
+        wet_bleed_mm = 0.25 + eff_water * (0.85 + 6.8 * (max(0.0, eff_water - 0.45) ** 1.35))
+        blur_sigma = max(0.35, wet_bleed_mm * px)
+        m_blur = cv2.GaussianBlur(mask, (0, 0), blur_sigma) if blur_sigma > 0.12 else mask.copy()
+        support = np.clip(m_blur * (10.0 / (1.0 + 1.2 * eff_water)), 0.0, 1.0)
         sharpness = 3.0 / (1.0 + 2.0 * eff_water)
-        m = np.clip((m + 0.22 * edge_n / (1.0 + 1.5 * eff_water) - 0.5) * sharpness + 0.5, 0.0, 1.0) * support
+        m_crisp = np.clip((m_blur + 0.22 * edge_n / (1.0 + 1.5 * eff_water) - 0.5) * sharpness + 0.5, 0.0, 1.0) * support
+        # Smooth transition to silky wet-ink mist washes for water > 0.48
+        feather = max(0.0, min(1.0, (eff_water - 0.45) / 0.40))
+        m_soft = np.clip(m_blur * (1.0 + 0.12 * edge_n), 0.0, 1.0)
+        m = m_crisp * (1.0 - feather) + m_soft * feather
 
-        # 2. Ink load depletion -> dry-brush flying white (`飞白`) & side-brush bristle splits
+        # 2. Ink load depletion -> dry-brush flying white (`飞白`) & dry/semi-dry side-brush bristle splits
         load_map = np.clip(st.load - smap / max(1.0, st.reach), 0.0, 1.0)
-        dry_load = np.clip((0.46 - load_map) / 0.46, 0.0, 1.0)
-        side_dry = np.clip((tilt_map - 0.22) / 0.78, 0.0, 1.0) * 0.65
+        dry_load = np.clip((0.46 - load_map) / 0.46, 0.0, 1.0) * np.clip((0.85 - eff_water) / 0.50, 0.0, 1.0)
+        # Wet side-brush washes (water >= 0.55) glide smoothly without dry scratchy bristle splitting
+        side_dry = (
+            np.clip((tilt_map - 0.22) / 0.78, 0.0, 1.0)
+            * 0.65
+            * np.clip((0.55 - eff_water) / 0.40, 0.0, 1.0)
+        )
         dry = np.clip(np.maximum(dry_load, dry_load * 0.5 + side_dry), 0.0, 1.0) * (mask > 0.01)
 
         if float(dry.max()) > 0.01:
@@ -340,9 +351,10 @@ class XuanCanvas:
 
         pig = get_pigment(st.paint)
         base_tone = tone_density(st.tone)
-        dens = m * base_tone * (0.72 + 0.28 * load_map)
-        dens *= (1.0 + 1.25 * max(0.0, 1.0 - 1.5 * eff_water) * edge)
-        dens *= (1.0 + 0.32 * flow) * (1.0 + (0.18 + 0.28 * pig.granulation) * grain)
+        dens = m * base_tone * (0.76 + 0.24 * load_map)
+        # Subtle watercolor edge settling (avoids hollow dark worm outlines on overlapping ink masses)
+        dens *= (1.0 + 0.38 * max(0.0, 1.0 - 1.8 * eff_water) * edge)
+        dens *= (1.0 + 0.28 * flow) * (1.0 + (0.16 + 0.26 * pig.granulation) * grain)
         dens = np.clip(dens, 0.0, 1.0)
 
         col = np.asarray(pig.rgb, dtype=np.float32)

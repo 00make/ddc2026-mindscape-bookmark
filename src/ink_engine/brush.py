@@ -33,6 +33,15 @@ DAVINCI_NO4 = BrushSpec(
     min_width_mm=0.30,
 )
 
+# Single versatile long-tip mixed-hair landscape brush (长锋大兼毫: 笔锋0.65mm, 笔腹14.5mm, 卧笔侧锋宽达30mm+)
+SHANSHUI_JIANHAO = BrushSpec(
+    name="Shanshui Long-Tip Jianhao (Single-Brush)",
+    tip_mm=0.65,
+    belly_mm=14.50,
+    max_tilt_aspect=4.2,
+    min_width_mm=0.55,
+)
+
 
 def brush_width(press: float, spec: BrushSpec = DAVINCI_NO4) -> float:
     """Compute center-brush circular footprint diameter (mm) from pressure [0, 1]."""

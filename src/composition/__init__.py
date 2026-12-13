@@ -1,5 +1,14 @@
 """Multi-format composition specs, scene graph, and presets."""
-from .canvas_spec import BOOKMARK, CANVAS_SPECS, SCROLL_H, SCROLL_V, SQUARE, CanvasSpec, get_canvas_spec
+from .canvas_spec import (
+    BOOKMARK,
+    CANVAS_SPECS,
+    FOUR_CHI_QUARTER,
+    SCROLL_H,
+    SCROLL_V,
+    SQUARE,
+    CanvasSpec,
+    get_canvas_spec,
+)
 from .presets import (
     PRESET_FACTORIES,
     BookmarkScene,
@@ -14,6 +23,7 @@ from .scene import Placement, RenderResult, Scene, available_seals
 __all__ = [
     "BOOKMARK",
     "CANVAS_SPECS",
+    "FOUR_CHI_QUARTER",
     "SCROLL_H",
     "SCROLL_V",
     "SQUARE",

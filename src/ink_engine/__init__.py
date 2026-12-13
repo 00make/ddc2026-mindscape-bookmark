@@ -1,6 +1,7 @@
 """Chinese ink physics simulator & physically constrained brush trajectory engine."""
 from .brush import (
     DAVINCI_NO4,
+    SHANSHUI_JIANHAO,
     BrushSpec,
     BrushStroke,
     brush_footprint,
@@ -19,6 +20,7 @@ from .brush import (
     rotate_pt,
 )
 from .canvas import XuanCanvas
+from .xuan_fluid import GradedInkStroke, XuanFluidCanvas
 from .constraints import SafeCanvasArea, enforce_ink_budget, guard_strokes, validate_strokes
 from .palette import (
     PAINT_ORDER,
@@ -36,6 +38,7 @@ from .planner import ExecutionStats, air_travel_mm, export_trajectory, plan_exec
 
 __all__ = [
     "DAVINCI_NO4",
+    "SHANSHUI_JIANHAO",
     "BrushSpec",
     "BrushStroke",
     "brush_footprint",
@@ -53,6 +56,8 @@ __all__ = [
     "resample",
     "rotate_pt",
     "XuanCanvas",
+    "GradedInkStroke",
+    "XuanFluidCanvas",
     "SafeCanvasArea",
     "enforce_ink_budget",
     "guard_strokes",

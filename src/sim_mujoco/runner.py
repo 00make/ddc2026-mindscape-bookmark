@@ -453,7 +453,10 @@ def simulate_to_video(
         renderer.close()
         if proc.stdin is not None:
             proc.stdin.close()
-        stderr_bytes = proc.stderr.read() if proc.stderr is not None else b""
+        stderr_bytes = b""
+        if proc.stderr is not None:
+            stderr_bytes = proc.stderr.read()
+            proc.stderr.close()
         rc = proc.wait()
         if rc != 0:
             raise RuntimeError(f"ffmpeg exited with {rc}: {stderr_bytes.decode('utf-8', 'ignore')}")

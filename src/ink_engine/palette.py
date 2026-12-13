@@ -44,23 +44,27 @@ PIGMENTS: dict[str, Pigment] = {
 PAINT_ORDER: list[str] = [p.key for p in sorted(PIGMENTS.values(), key=lambda x: x.order)]
 ROBOT_6_PAINTS: tuple[str, ...] = ("lemon", "scarlet", "sky", "violet", "bronze", "sepia")
 
-# Five-ink / dilution densities (清 -> 极淡 -> 淡 -> 中 -> 浓 -> 焦)
+# Ink / dilution densities (雾/清 -> 极淡 -> 淡 -> 浅中 -> 中 -> 浓 -> 焦)
 TONE_DENSITY: dict[str, float] = {
-    "clear":   0.12,
-    "faint":   0.20,
+    "mist":    0.07,
+    "clear":   0.13,
+    "faint":   0.22,
     "pale":    0.36,
-    "mid":     0.64,
-    "dense":   0.92,
+    "soft":    0.50,
+    "mid":     0.66,
+    "dense":   0.88,
     "charred": 1.00,
 }
 
 TONE_ORDER: dict[str, int] = {
-    "clear": 0,
-    "faint": 1,
-    "pale": 2,
-    "mid": 3,
-    "dense": 4,
-    "charred": 5,
+    "mist": 0,
+    "clear": 1,
+    "faint": 2,
+    "pale": 3,
+    "soft": 4,
+    "mid": 5,
+    "dense": 6,
+    "charred": 7,
 }
 
 

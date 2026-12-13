@@ -123,7 +123,7 @@ class DLSBrushIK:
         q_prev = self._kin_data.qpos[self.qpos_idx].copy()
         q = q_prev.copy()
         w_rot = 0.24
-        lam = 0.030
+        lam = 0.016
 
         for _ in range(n_iters):
             self._kin_data.qpos[self.qpos_idx] = q
@@ -146,7 +146,7 @@ class DLSBrushIK:
             JJt = J @ J.T + (lam ** 2) * np.eye(6)
             J_pinv = J.T @ np.linalg.inv(JJt)
             null_proj = np.eye(7) - J_pinv @ J
-            dq_null = null_proj @ (0.14 * (self.q_home - q))
+            dq_null = null_proj @ (0.04 * (self.q_home - q))
             dq = np.clip(J_pinv @ err + dq_null, -0.10, 0.10)
             q = np.clip(q + dq, self.jnt_range[:, 0], self.jnt_range[:, 1])
 

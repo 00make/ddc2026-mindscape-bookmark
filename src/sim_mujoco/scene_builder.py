@@ -185,8 +185,8 @@ def _attach_flexible_brush(mount_body: mujoco.MjsBody, mount_z_offset: float = 0
 
     # 4-segment flexible bristle chain (8-DOF orthogonal spring-damped hinges)
     radii = [0.0032, 0.0025, 0.0017, 0.00095]
-    stiffnesses = [0.065, 0.042, 0.024, 0.012]
-    dampings = [0.0045, 0.0032, 0.0020, 0.0012]
+    stiffnesses = [0.045, 0.028, 0.016, 0.008]
+    dampings = [0.0040, 0.0028, 0.0018, 0.0010]
     shades = [
         [0.14, 0.11, 0.09, 1.0],
         [0.12, 0.10, 0.08, 1.0],
@@ -198,12 +198,23 @@ def _attach_flexible_brush(mount_body: mujoco.MjsBody, mount_z_offset: float = 0
     for i in range(BRISTLE_SEGMENTS):
         z_anchor = 0.226 if i == 0 else BRISTLE_SEG_LEN_M
         seg = parent.add_body(name=f"bristle_seg_{i}", pos=[0.0, 0.0, z_anchor])
+        if i == 0:
+            # Axial bristle bundle compression compliance (eliminates rigid vertical column buckling spikes)
+            jc = seg.add_joint(
+                name="bristle_compress",
+                type=mujoco.mjtJoint.mjJNT_SLIDE,
+                axis=[0.0, 0.0, -1.0],
+                range=[0.0, 0.009],
+            )
+            jc.stiffness = [140.0, 0.0, 0.0]
+            jc.damping = [6.0, 0.0, 0.0]
+            jc.armature = 1e-4
         for ax_name, ax_vec in (("rx", [1.0, 0.0, 0.0]), ("ry", [0.0, 1.0, 0.0])):
             j = seg.add_joint(
                 name=f"bristle_{i}_{ax_name}",
                 type=mujoco.mjtJoint.mjJNT_HINGE,
                 axis=ax_vec,
-                range=[-0.68, 0.68],
+                range=[-1.45, 1.45],
             )
             j.stiffness = [stiffnesses[i], 0.0, 0.0]
             j.damping = [dampings[i], 0.0, 0.0]

@@ -89,11 +89,25 @@ SCROLL_H = CanvasSpec(
     default_px_per_mm=6.0,
 )
 
+FOUR_CHI_QUARTER = CanvasSpec(
+    name="four_chi_4",
+    title="四尺四开横幅 (690×340 mm)",
+    w_mm=690.0,
+    h_mm=340.0,
+    pad_side=16.0,
+    pad_top=14.0,
+    pad_bottom=14.0,
+    clamp_mm=0.0,
+    hole=None,
+    default_px_per_mm=3.0,
+)
+
 CANVAS_SPECS: dict[str, CanvasSpec] = {
     BOOKMARK.name: BOOKMARK,
     SQUARE.name: SQUARE,
     SCROLL_V.name: SCROLL_V,
     SCROLL_H.name: SCROLL_H,
+    FOUR_CHI_QUARTER.name: FOUR_CHI_QUARTER,
 }
 
 
