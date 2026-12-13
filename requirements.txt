@@ -2,3 +2,7 @@
 numpy>=1.24.0
 opencv-python>=4.8.0
 Pillow>=10.0.0
+
+# MuJoCo 3D physics simulation, IK, MP4 export & WebViewer
+mujoco>=4.1.0
+scipy>=1.16.0

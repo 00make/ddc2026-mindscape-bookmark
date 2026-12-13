@@ -16,6 +16,7 @@ if str(SRC_DIR) not in sys.path:
 from composition import build_preset, make_bookmark_scene  # noqa: E402
 from ink_engine import export_trajectory  # noqa: E402
 from motifs import CAT_ZH, list_catalog  # noqa: E402
+from sim_mujoco import simulate_to_video, simulate_web_viewer  # noqa: E402
 from studio import serve  # noqa: E402
 
 
@@ -147,6 +148,68 @@ def cmd_bench(_args: argparse.Namespace) -> None:
         )
 
 
+def cmd_sim(args: argparse.Namespace) -> None:
+    if args.bookmark:
+        if len(args.bookmark) != 4:
+            raise ValueError("--bookmark requires 4 element names: sky plant creature ground")
+        scene = make_bookmark_scene(
+            sky=args.bookmark[0],
+            plant=args.bookmark[1],
+            creature=args.bookmark[2],
+            ground=args.bookmark[3],
+            seed=args.seed,
+            flat=args.flat,
+            seal=args.seal,
+        )
+    else:
+        scene = build_preset(args.preset, seed=args.seed, flat=args.flat, seal=args.seal)
+
+    fast_mode = not args.realtime
+    if args.web:
+        print(f"[sim-web] Starting MuJoCo 4.1.0 WebViewer for {scene.title} on port {args.port}...")
+        telem = simulate_web_viewer(
+            scene,
+            robot=args.robot,
+            robot_xml=args.robot_xml,
+            port=args.port,
+            open_browser=not args.no_browser,
+            fast_mode=fast_mode,
+            max_strokes=args.max_strokes,
+            seed=args.seed,
+            hold_when_done=True,
+        )
+        print("[sim-web] Closed.", telem.to_dict())
+        return
+
+    def _prog(i: int, tot: int) -> None:
+        if i == tot or i % max(1, tot // 8) == 0:
+            print(f"  [sim] progress {i}/{tot} ({100.0 * i / max(1, tot):.0f}%)", flush=True)
+
+    print(f"[sim-mp4] Running 500 Hz MuJoCo physics ({args.robot}) -> {args.out}")
+    telem, paper_png, telem_json = simulate_to_video(
+        scene,
+        out_mp4=args.out,
+        robot=args.robot,
+        robot_xml=args.robot_xml,
+        camera=args.camera,
+        width=args.width,
+        height=args.height,
+        fps=args.fps,
+        fast_mode=fast_mode,
+        max_strokes=args.max_strokes,
+        seed=args.seed,
+        progress_cb=_prog,
+    )
+    print(
+        f"[sim-mp4] Done in {telem.elapsed_wall_s}s | "
+        f"strokes={telem.strokes_drawn}/{telem.strokes_planned} | "
+        f"air_ink_events={telem.air_ink_events} | "
+        f"mean_err={telem.mean_tracking_err_mm}mm (max={telem.max_tracking_err_mm}mm) | "
+        f"max_Fz={telem.max_contact_force_N}N | max_bend={telem.max_bristle_bend_deg}deg"
+    )
+    print(f"[sim-mp4] MP4={args.out} | Paper={paper_png} | Telemetry={telem_json}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Chinese Ink Painting Physics & Robot Trajectory Engine")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -189,6 +252,26 @@ def main() -> None:
 
     p_b = sub.add_parser("bench", help="Benchmark bookmark and large scroll rendering performance")
     p_b.set_defaults(func=cmd_bench)
+
+    p_sim = sub.add_parser("sim", help="Run MuJoCo 4.1.0 7-DOF physics simulation (MP4 or WebViewer)")
+    p_sim.add_argument("--preset", default="bookmark_classic", help="bookmark_classic | square | scroll_v | scroll_h")
+    p_sim.add_argument("--bookmark", nargs=4, metavar=("SKY", "PLANT", "CREATURE", "GROUND"), default=None)
+    p_sim.add_argument("--seed", type=int, default=1)
+    p_sim.add_argument("--flat", action="store_true")
+    p_sim.add_argument("--seal", default=None)
+    p_sim.add_argument("--robot", default="xarm7", help="xarm7 | parametric")
+    p_sim.add_argument("--robot-xml", default=None, help="Optional custom 7-DOF robot MJCF/URDF path")
+    p_sim.add_argument("--camera", default="desk_hero", help="desk_hero | paper_top | brush_closeup")
+    p_sim.add_argument("--width", type=int, default=960)
+    p_sim.add_argument("--height", type=int, default=540)
+    p_sim.add_argument("--fps", type=int, default=24)
+    p_sim.add_argument("--max-strokes", type=int, default=None)
+    p_sim.add_argument("--realtime", action="store_true", help="Use 1:1 physical timing instead of fast demo pacing")
+    p_sim.add_argument("--out", default="out/sim_demo.mp4")
+    p_sim.add_argument("--web", action="store_true", help="Launch MuJoCo 4.1.0 native 3D WebViewer")
+    p_sim.add_argument("--port", type=int, default=8090)
+    p_sim.add_argument("--no-browser", action="store_true")
+    p_sim.set_defaults(func=cmd_sim)
 
     args = parser.parse_args()
     args.func(args)

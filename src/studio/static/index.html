@@ -168,6 +168,7 @@
       <div class="seg">
         <button id="view-img" class="active">宣纸仿真成画</button>
         <button id="view-replay">逐笔运笔回放</button>
+        <button id="view-video">MuJoCo 3D 视频</button>
       </div>
       <div id="replay-ctrls" class="hidden" style="display:flex;align-items:center;gap:8px;">
         <button class="chip" id="btn-play-pause">重播</button>
@@ -186,6 +187,7 @@
     <div class="canvas-box">
       <img id="img-out" alt="渲染预览">
       <canvas id="cvs-replay" class="hidden"></canvas>
+      <video id="vid-out" class="hidden" controls autoplay loop playsinline style="max-height:calc(100vh - 158px);max-width:100%;"></video>
     </div>
   </main>
 
@@ -207,6 +209,22 @@
       <button class="btn teal" id="btn-dl-png" disabled>下载高清 PNG</button>
       <button class="btn" id="btn-dl-json" disabled>导出真机轨迹 JSON</button>
     </div>
+
+    <div class="section">
+      <h3>MuJoCo 4.1 3D 物理仿真</h3>
+      <div class="row">
+        <label>视角机位</label>
+        <select id="sel-cam">
+          <option value="desk_hero">45° 书桌全景</option>
+          <option value="paper_top">正顶视宣纸</option>
+          <option value="brush_closeup">笔尖微距特写</option>
+        </select>
+      </div>
+      <button class="btn primary" id="btn-sim-mp4" disabled>生成 3D 仿真视频 (MP4)</button>
+      <button class="btn" id="btn-sim-web" disabled>启动 MuJoCo 3D 网页端</button>
+      <div id="sim-status" style="margin-top:8px;font-size:12px;color:var(--ink2);line-height:1.55;"></div>
+    </div>
+
     <div style="font-size:12px;color:var(--ink3);line-height:1.6;">
       所有可见笔墨均严格对应机械臂可执行轨迹，包含毫米坐标、下压曲线、侧锋倾角、蘸墨与洗笔信号。
     </div>
@@ -278,9 +296,12 @@ async function init() {
   $("#btn-render").onclick = doRender;
   $("#view-img").onclick = () => switchView("img");
   $("#view-replay").onclick = () => switchView("replay");
+  $("#view-video").onclick = () => switchView("video");
   $("#btn-play-pause").onclick = () => startReplay();
   $("#btn-dl-png").onclick = () => S.lastMeta && window.open(S.lastMeta.image_url, "_blank");
   $("#btn-dl-json").onclick = () => S.lastMeta && (location.href = S.lastMeta.export_url);
+  $("#btn-sim-mp4").onclick = runSimMp4;
+  $("#btn-sim-web").onclick = runSimWeb;
 
   await doRender();
 }
@@ -298,8 +319,10 @@ function switchView(v) {
   S.view = v;
   $("#view-img").classList.toggle("active", v === "img");
   $("#view-replay").classList.toggle("active", v === "replay");
+  $("#view-video").classList.toggle("active", v === "video");
   $("#img-out").classList.toggle("hidden", v !== "img");
   $("#cvs-replay").classList.toggle("hidden", v !== "replay");
+  $("#vid-out").classList.toggle("hidden", v !== "video");
   $("#replay-ctrls").classList.toggle("hidden", v !== "replay");
   if (v === "replay") startReplay();
   else stopReplay();
@@ -342,11 +365,62 @@ async function doRender() {
     }
     $("#btn-dl-png").disabled = false;
     $("#btn-dl-json").disabled = false;
+    $("#btn-sim-mp4").disabled = false;
+    $("#btn-sim-web").disabled = false;
     if (S.view === "replay") startReplay();
   } catch (err) {
     alert("渲染出错: " + err.message);
   } finally {
     btn.disabled = false;
+  }
+}
+
+async function runSimMp4() {
+  if (!S.lastMeta) return;
+  const b = $("#btn-sim-mp4");
+  const stEl = $("#sim-status");
+  b.disabled = true;
+  stEl.textContent = "正在运行 500 Hz MuJoCo 物理仿真并编码 MP4…";
+  try {
+    const res = await fetch("/api/sim/record", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ render_id: S.lastMeta.render_id, robot: "xarm7", camera: $("#sel-cam").value }),
+    }).then((r) => r.json());
+    if (!res.ok) throw new Error(res.error || "Sim failed");
+    const t = res.telemetry;
+    stEl.innerHTML =
+      `仿真完成 (${t.elapsed_wall_s}s) · 实绘 ${t.strokes_drawn}/${t.strokes_planned} 笔<br>` +
+      `平均跟踪误差 ${t.mean_tracking_err_mm} mm · 最大接触力 ${t.max_contact_force_N} N · 笔毫弯曲 ${t.max_bristle_bend_deg}° · air_ink=${t.air_ink_events}<br>` +
+      `<a href="${res.video_url}" download style="color:var(--teal);">下载 MP4</a> · <a href="${res.paper_url}" target="_blank" style="color:var(--teal);">查看闭环宣纸</a>`;
+    $("#vid-out").src = res.video_url + "?t=" + Date.now();
+    switchView("video");
+  } catch (err) {
+    stEl.textContent = "仿真失败: " + err.message;
+  } finally {
+    b.disabled = false;
+  }
+}
+
+async function runSimWeb() {
+  if (!S.lastMeta) return;
+  const b = $("#btn-sim-web");
+  const stEl = $("#sim-status");
+  b.disabled = true;
+  stEl.textContent = "正在启动 MuJoCo 4.1.0 官方 Filament 3D 网页查看器…";
+  try {
+    const res = await fetch("/api/sim/web", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ render_id: S.lastMeta.render_id, robot: "xarm7", port: 8090 }),
+    }).then((r) => r.json());
+    if (!res.ok) throw new Error(res.error || "WebViewer failed");
+    stEl.innerHTML = `MuJoCo 3D WebViewer 已就绪：<a href="${res.url}" target="_blank" style="color:var(--seal);font-weight:600;">${res.url}</a>`;
+    window.open(res.url, "_blank");
+  } catch (err) {
+    stEl.textContent = "启动失败: " + err.message;
+  } finally {
+    b.disabled = false;
   }
 }
 
