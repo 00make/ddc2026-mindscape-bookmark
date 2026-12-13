@@ -1,209 +1,82 @@
-# 心境书签（Embodied Mood Bookmark）
+# 水墨国画物理仿真与真机矢量绘画引擎
 
-> **DDC 2026 地瓜机器人黑客松 · 具身智能赛道**  
-> **团队**：Embodied+（中国科学院大学 · 展台 **A区 08**）  
-> **成员**：陈可为（队长）、龙垭宇  
-> **申报专项**：地瓜 RDK 具身智能应用 · **数耀量子奖（QuantSparkle Metis）**
+> **真机绘画严格约束 × 宣纸湿度场与侧锋皴擦仿真 × 多画幅可扩展母题架构**
 
----
-
-## 一、项目简介与心理学机制
-
-在面对面倾诉或直视屏幕填写心理问卷时，人往往因防备感与隐私顾虑而难以立刻放松。**「心境书签」**是一台由**地瓜 RDK**驱动七轴机械臂现场实体水墨作画的具身心理沟通终端，引入表达性艺术治疗中的**「平行注意（Parallel Attention / Third Carrier）」**机制：
-
-- **以实体水墨作画作为沟通的「第三载体」**：观众无需直视他人或回答直白追问，只需在柔和古筝声与温柔语音陪伴下回应 **6 道温和的情境隐喻题**（行路 / 归处 / 相逢 / 观心四维情感主题，共 8 套题）。
-- **即答即画、对话落幕恰好收笔**：一旁的七轴机械臂在每道画面题落选后即刻蘸墨、运笔、洗笔、吸水，在 $54.5 \times 173\text{ mm}$ 宣纸书签上同步绘就天色、植物、小生灵与地景四层东方水墨意象（33 种基础水墨元素、多种构图与种子组合）。
-- **两份可触摸、可带走的实体信物**：问答结束瞬间，系统同步输出由大模型生成的**心理镜像评语 + 原创五七言绝句 + 闲章推荐**并现场打印诗笺；观众可在展台 **12 枚实体篆刻印章**中亲手落印，带走「机械臂手绘水墨书签 + 心灵镜像诗笺」。
-
-<p align="center">
-  <img src="assets/hardware_cutout.jpg" width="38%" alt="AIRBOT P7 真机作画系统" />
-  <img src="assets/心境书签_易拉宝_预览.jpg" width="24%" alt="心境书签 80x200cm 展台易拉宝" />
-  <img src="assets/心境书签_印章图鉴_A5_P1_预览.jpg" width="30%" alt="12 枚实体篆刻印章图鉴" />
-</p>
+本仓库是从原「心境书签」项目**删繁就简**重构而来的核心国画引擎。剥离了量子优化、蓝牙打印机、心理问卷、大模型与展台音频等外围业务，聚焦于两件事：
+1. **高保真宣纸水墨物理仿真**：支持中锋圆笔、侧锋/卧笔椭圆足迹（`tilt` / `azimuth`）、笔毫分叉与纸纹飞白、宣纸湿度场（`wetness`）毛细渗化与湿中湿破墨/撞色、以及矿植物国画色盘。
+2. **真机严格可执行矢量轨迹**：画面中每一处可见笔墨都严格对应一条物理可执行的 `BrushStroke`（含毫米坐标、压感 `press`、倾角 `tilt`、朝向 `azimuth`、蓄墨/蘸墨 `load`/`reach`/`dip`、洗笔信号 `wash_before`），经过安全框/孔位裁切与纯本地毫秒级路径排程后可直接导出为机械臂轨迹 JSON。
 
 ---
 
-## 二、零后端线上互动体验版（GitHub Pages）
-
-> **在线体验地址（手机 / 平板 / 电脑直达）**：<https://ethan-chen-plus.github.io/ddc2026-mindscape-bookmark/>
-
-本仓库 `docs/` 目录提供 **100% 纯静态、零后端依赖**的简体中文「心境书签」线上互动体验版，已部署至 GitHub Pages（`main` 分支 `/docs` 目录），支持在手机 4G/5G、平板或电脑浏览器直接扫码体验：
-
-- **预渲染 33 枚高保真透明水墨图层**（`docs/layers/sky_0..7.png`、`plant_0..8.png`、`creature_0..6.png`、`ground_0..8.png`）+ 宣纸底纹（`docs/layers/paper.jpg`），答题时实时叠层水墨显影；
-- **内置 58 句神经网络语音 MP3**（`docs/audio/v00..v57.mp3`）与 Web Audio 五声音阶古筝环境乐（`docs/music.js`）；
-- **内置 12 枚实体篆刻印章透明原图**（`docs/seals/*.png`），成画后支持一键切换试盖 12 枚实刻印章，并可通过 HTML5 `<canvas>` 一键合成下载高清专属书签 PNG（`保存专属书签`）。
-
-> 本地预览方式：在仓库根目录运行 `python -m http.server 8000 -d docs`，浏览器访问 `http://127.0.0.1:8000/` 即可体验。
-
----
-
-## 三、系统总体架构
-
-```mermaid
-flowchart LR
-  subgraph UI["交互与交付层"]
-    Kiosk["平板全屏 Kiosk / 静态 Web<br/>58 句语音 + 古筝 BGM + 实时预览"]
-    LLM["Claude 5.5 心理镜像诗笺<br/>评语 + 五七言绝句 + 印章推荐"]
-    Printer["小米口袋打印机 + 12 枚实体篆刻印章"]
-  end
-
-  subgraph Edge["地瓜 RDK 端侧算力与调度中枢"]
-    S600["RDK S600-32G<br/>BPU 视觉定位 / VLA Client"]
-    Cam["双 3D 相机<br/>顶部 Orbbec Gemini 336L + 腕部相机"]
-    Sched["即答即画双缓冲调度器<br/>scheduler.py + 洗笔/吸水状态机"]
-  end
-
-  subgraph Cloud["量子优化与 VLA 策略"]
-    Metis["数耀量生 Metis 量子混合云<br/>961-bit QUBO 入锋保护顺笔排程"]
-    VLA["π0.5 VLA 策略服务<br/>墨竹 / 红日 / 书签对准 / 蘸墨四技能"]
-  end
-
-  subgraph Robot["七轴实体绘画执行层"]
-    X5["RDK X5 底层控制"]
-    P7["AIRBOT P7 七轴机械臂 + G2P 夹爪<br/>Da Vinci #4 4 号圆头水彩笔"]
-    Desk["12 格调色盘 + 涡旋洗笔水盆 + 双层吸水海绵 + 宣纸书签画板"]
-  end
-
-  Kiosk --> Sched
-  Kiosk --> LLM --> Printer
-  Cam --> S600
-  S600 <--> VLA
-  Sched <--> Metis
-  Sched --> X5 --> P7 --> Desk
-  S600 --> Sched
-```
-
----
-
-## 四、实测定量指标与验收结果
-
-所有数据均来自现场真机实测、板端日志与物理仿真核验：
-
-| 维度 | 核心指标 | 实测结果 |
-| :--- | :--- | :--- |
-| **地瓜 RDK S600 BPU** | `dinov2_nashp.hbm` 4 线程推理 | 平均延迟 **`2.47 ms`**，吞吐 **`1,543.41 FPS`** |
-| **RDK S600 ↔ π0.5 闭环** | 端云协同四技能控制（墨竹/红日/对准/蘸墨） | Server 推理 `31.50~63.61 ms`，端到端 RTT `275.5~306.0 ms`，闭环频率 **`3.3~3.6 Hz`** |
-| **π0.5 VLA 策略微调** | 399 条轨迹 / 34,434 帧，8,000 步微调 | Train Loss `0.344 → 0.003`；未见随机扰动闭环成功率 **`40.0% → 100.0%`**（单步推理 `13.23~15.46 ms`） |
-| **高保真物理数字孪生** | MuJoCo 500 Hz + Isaac Sim 5.1 RTX（原厂 `AirBot_P7_URDF_V5`，757,565 三角面） | FK 对齐误差 **`< 0.54 mm`**；10-DOF 柔性毛笔 18,950 子步 **`air_ink_events = 0`**；112×112 浅水波最大波幅 `2.77 mm`；海绵最大压痕 `3.10 mm` |
-| **AIRBOT P7 + G2P 真机作画** | 3 点羽化斜面标定（纵向斜率 `-0.08487`，横向补偿 `-0.024`）+ `F=20.0` 握笔 + `Z=-10.00 mm` 触底洗笔 | 零碰撞报警；完成真机书签 **B1《新月·兰·萤火·茶具》（69 笔、5 色）** 完稿与 **B2《虹·荷·游鱼·小桥》（84 笔、5 色）** 多色实画；沉淀 7 段 4K 实拍素材（62.33 GB，93 分钟） |
-| **Metis 量子顺笔优化** | 961-bit QUBO + 14-bit Ising 自适应量化 | 《明月·兰·蝴蝶·茶具》（961 bit）笔间无效空移 **`-61.2%`**（`1800.4 → 698.8 mm`，省时 `31.5 s`）；《夕阳·竹·燕子·小舟》（676 bit）空移 **`-57.1%`**（`2066.9 → 886.4 mm`，省时 `33.7 s`） |
-
----
-
-## 五、数耀量生 Metis 量子混合算力使用说明（申报数耀量子奖）
-
-详细数学推导、Ising 14-bit 位宽自适应量化与任务审计记录见 [`src/QUANTUM_USAGE_NOTE.md`](src/QUANTUM_USAGE_NOTE.md)。
-
-1. **使用位置**：机械臂多色水墨书签的笔划顺笔走刀排程模块 [`src/quantum_optimizer.py`](src/quantum_optimizer.py)，无缝集成于实时「即答即画」调度器 [`src/scheduler.py`](src/scheduler.py) 与展台后端调试台 [`src/app/server.py`](src/app/server.py)（`/api/quantum/solve`、`/api/quantum/quota`）。
-2. **使用方法**：
-   - 在严格保护东方水墨三大物理不变量（由浅入深单笔零串色、植物骨架先于细部偏序、压感笔锋单向入锋不可逆约束 `|press[0] - press[-1]| >= 0.08`）的前提下，将同色批次的笔间无效空中折返距离建模为最高 **961 比特（$31 \times 31$）** 对称整数 QUBO 矩阵（超出 31 笔时自动进行 $K=26$ 空间连贯宏链聚类，形成 676 比特 QUBO）；
-   - 针对 Metis 光量子机 14-bit FPGA 有符号整数硬件位宽限制（$[-8192, 8191]$），实现 Ising 域自适应等比例量化缩放（保持惩罚距离比 $A/\alpha \equiv 300\text{ mm}$ 不变）；
-   - 通过 Python 标准库 TLS Keep-Alive 直连 Metis REST API，提供 `local` / `sa` / `cim_fast` / `cim_ultra` 四档分级求解与 SHA-256 缓存机制。
-3. **硬件边界意识、如实对比与演进路线**：
-   - **严格硬件边界定位**：基于 Metis 支持 ~999 全连接变量、14-bit 有符号整数权重（`[-8192, 8191]`）与 ~20–38 s 云端往返延迟的真实边界，本项目**不**将量子求解放入实时控制环或逐帧 VLA 推理，而是限定于**「单次求解、长期复用」**的稠密耦合 QUBO 决策；
-   - **《明月·兰·蝴蝶·茶具》Original vs. Cloud SA vs. CIM Fast 如实对比**（`violet` 31 笔直接编码 **961 vars**）：Metis 相干光量子真机 `metis_cim_fast`（真实硬件 `task_id: 9b043261-df9b-49ad-b0dc-398bb047dd40`，`sample_number=10`，当前剩余配额 `90/100 Fast, 10/10 Ultra`）返回更低哈密顿能量 **`-7383`**（vs. Cloud SA `7bb4d63e-266a-47e3-b67b-83376e4d0b5b` 的 `-7327`）、端到端耗时 **`20.39 s`**（vs. Cloud SA `38.44 s`，缩短 `47.0%`）；经物理笔锋后处理后全画空移从 `1800.4 mm` 降至 **`698.8 mm`（`-61.2%`）**、主力批次降幅 **`-78.0%`**、单幅省时 **`31.5 s`**（在 ~1,000-bit 规模下如实报告对比结果，不夸大量子霸权）；
-   - **《夕阳·竹·燕子·小舟》云端退火 `metis_sa`**（`sepia` 83 笔宏链编码 **676 vars**，真实 `task_id: 82402917-c8e8-4703-9172-9d6169721919`，`energy = -7217`，`27.62 s`）：全画笔间空移从 `2066.9 mm` 降至 **`886.4 mm`（`-57.1%`）**，单幅省时 **`33.7 s`**；
-   - **下一阶段 RDK S600 / VLA & LLM 路线**：面向 RDK S600 内存与延迟约束，引入 CLADO 风格跨层 Fisher 耦合混合精度量化 QUBO（~600 二元变量）与结构化块/注意力头剪枝 QUBO，实现「离线一次求解、板端长期加速」。
-
----
-
-## 六、硬件接线、环境依赖与复现步骤
-
-### 1. 硬件清单与接线拓扑
-- **端侧视觉算力**：地瓜 **RDK S600-32G**（千兆以太网接入局域网），USB 3.0 连接顶部 **Orbbec Gemini 336L** 深度相机与腕部 3D 相机；
-- **执行机械臂**：**AIRBOT P7** 七轴机械臂（内置 **RDK X5** 控制板，底座逆时针 90° 安装使 `J1=0°` 正对画板）+ **AIRBOT G2P** 平行夹爪（夹持 Da Vinci #4 4 号圆头水彩笔，锁定握持力 `F=20.0`）；
-- **画材与交互外设**：宣纸书签夹板（$54.5 \times 173\text{ mm}$）、6 色透明水彩调色盘（柠檬黄→猩红→天蓝青→紫群青→青铜绿→深乌贼墨）、涡旋洗笔水盆、双层吸水海绵、全屏平板 Kiosk、小米口袋相片打印机与 12 枚实体篆刻印章。
-
-### 2. 软件依赖安装
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-### 3. 配置环境变量（可选，未配置时自动启用内置心理镜像库与本地退火）
-```bash
-cp .env.example src/.env.local
-# 按需填入 LLM_API_KEY（用于动态生成诗笺）与 METIS_API_KEY / METIS_TEAM_ID（用于调用 Metis 量子云）
-```
-
-### 4. 启动展台交互后端（含模拟器 / 调试台 / 工作人员面板）
-```bash
-cd src/app
-python server.py
-# 默认监听 http://0.0.0.0:8080/
-# - 观众交互平板端：http://127.0.0.1:8080/
-# - 工作人员控制页：http://127.0.0.1:8080/staff
-# - 量子走刀与画布调试台：http://127.0.0.1:8080/studio
-```
-
-### 5. 单独导出水墨笔触或渲染单张预览
-```bash
-cd src
-python catalog.py one 夕陽 竹 燕子 小舟 1   # 渲染组合书签
-python catalog.py export                    # 导出全部 33 类元素机器轨迹 JSON
-```
-
----
-
-## 七、仓库目录结构
+## 一、核心目录结构
 
 ```text
 .
-├── docs/                       # 100% 纯静态 GitHub Pages 线上互动体验版（零后端）
-│   ├── index.html              # 宣纸楷书响应式主界面（兼容手机竖屏与平板横屏）
-│   ├── style.css               # 苏州博物馆宣纸美学样式 + 移动端适配
-│   ├── static_app.js           # 纯前端交互、实时叠层水墨显影、12 枚印章试盖与 PNG 导出
-│   ├── quiz_static.js          # 简体中文题库、33 图层索引、12 印章资料与心理镜像诗笺库
-│   ├── music.js                # Web Audio 五声音阶古筝环境乐
-│   ├── audio_map.js & audio/   # 58 句神经网络朗读静态 MP3
-│   ├── layers/                 # 预渲染宣纸底图 paper.jpg + 33 枚透明水墨图层 PNG
-│   ├── seals/                  # 12 枚实体篆刻印章透明原图（ASCII 命名）
-│   └── samples/                # 首页悬浮书签范例图
-├── src/                        # 核心后端、水墨笔触引擎、调度与量子优化源码
-│   ├── catalog.py              # 33 种水墨元素目录、由浅入深换色排序与轨迹导出
-│   ├── elements*.py            # 水墨笔触几何生成器（含原液防串色 flat 版本）
-│   ├── layout.py               # 54.5×173 mm 书签留白、挂绳孔与底部夹持安全守卫
-│   ├── painter.py              # Da Vinci #4 压感水彩模拟渲染器
-│   ├── quiz_data.py            # 四主题八套投射式情境隐喻题库
-│   ├── note_prompt.py          # 心理镜像评语与原创五七言绝句提示词及校验器
-│   ├── scheduler.py            # 即答即画双缓冲调度器与洗笔状态机
-│   ├── quantum_optimizer.py    # 数耀量生 Metis 961-bit QUBO 顺笔优化器
-│   ├── QUANTUM_USAGE_NOTE.md   # 数耀量子奖专项技术说明与审计记录
-│   ├── app/                    # 展台零依赖 HTTP 服务、静态前端与语音生成脚本
-│   ├── mi_printer/             # 小米口袋相片打印机诗笺排版渲染器与 12 枚印章
-│   └── poster/                 # 80×200 cm 易拉宝与 A5 12 枚印章图鉴生成脚本
-├── assets/                     # 展台视觉预览图与真机设备图
-├── .env.example                # 环境变量模板（不含任何真实密钥）
-├── .gitignore
-├── requirements.txt
-└── README.md
+├── main.py                      # 统一 CLI 入口（渲染 / 书签 / 图鉴 / 基准测试 / 本地工作台）
+├── requirements.txt             # 仅依赖 numpy, opencv-python, Pillow
+├── assets/seals/                # 12 枚真实篆刻印章透明原图
+├── src/
+│   ├── ink_engine/              # 【内核】水墨仿真与真机物理约束层
+│   │   ├── palette.py           # 真机6色 + 扩展传统国画矿/植物色盘 + 墨分五色
+│   │   ├── brush.py             # BrushSpec、BrushStroke IR、笔法曲线与压力包络
+│   │   ├── canvas.py            # XuanCanvas：256×256可平铺纹理、湿度场、侧锋/飞白/破墨渲染
+│   │   ├── constraints.py       # guard_strokes 安全围栏、续航补蘸、真机前置体检
+│   │   └── planner.py           # 纯本地由浅入深+骨架优先+可逆2-opt排程器与JSON导出
+│   ├── motifs/                  # 【母题库】无全局状态、局部坐标系化 33 种母题
+│   │   ├── base.py              # Transform2D 仿射摆放与 MotifStyle 风格配置
+│   │   ├── primitives.py        # 重建竹节/风枝/竹叶/燕子/红日原语 + 侧锋皴擦 cun_stroke
+│   │   ├── sky.py               # 8 种天色（夕阳、明月、流云、朝霞、新月、星斗、细雨、虹）
+│   │   ├── plants.py            # 9 种植物（竹、兰、梅、芦苇、柳、松、荷、紫藤、菊）
+│   │   ├── creatures.py         # 7 种小生灵（燕子、红蜻蜓、蝴蝶、归鸟、游鱼、鹤、萤火）
+│   │   ├── ground.py            # 9 种地景（石、小亭、小舟、茶具、灯笼、涟漪、小桥、油纸伞、茅屋）
+│   │   └── registry.py          # 统一注册表（兼容简繁体别名）
+│   ├── composition/             # 【构图层】多画幅规格与声明式场景编排
+│   │   ├── canvas_spec.py       # 书签(54.5×173)、斗方(220×220)、立轴(180×360)、横幅(380×150)
+│   │   ├── scene.py             # Scene & Placement：构图 → 排程 → 安全校验 → 渲染闭环
+│   │   └── presets.py           # 书签布局及斗方/立轴/横幅大画幅示范
+│   └── studio/                  # 【工作台】极简本地预览、逐笔运笔回放与轨迹导出
+│       ├── server.py
+│       └── static/index.html
+└── tests/
+    └── test_engine.py           # 物理不变量、并发确定性、全母题与导出校验测试
 ```
 
 ---
 
-## 八、赛前已有工作 vs. 现场 48 小时新增量与团队分工
+## 二、快速上手
 
-### 1. 赛前已有工作
-- 完成「心境书签」基础概念设计、东方水墨矢量笔触元素库框架及基础 Web 问答页面原型；
-- 完成基础心理镜像提示词结构设计、小米口袋相片打印机本地渲染原型与 7 枚基础篆刻印章透明底图；
-- 赛前**尚未**接入地瓜 RDK S600、未完成 AIRBOT P7+G2P 真实多色水墨闭环、未训练 π0.5 VLA 策略、未建立高保真流体/柔性毛笔仿真，也未接入数耀量生 Metis 量子算力平台。
+### 1. 安装依赖
+```bash
+pip install -r requirements.txt
+```
 
-### 2. 现场 48 小时全栈新增量（A区 08）
-1. **真机多色水彩书签闭环**：完成 AIRBOT P7 开箱组网与底座逆时针 90° 重装定位、3 点纸面羽化斜面标定、G2P 力控握笔（`F=20.0`）与触底洗笔（`Z=-10.00 mm`，零碰撞报警）及海绵防染污中心吸干区工艺，完成 B1（69 笔 5 色）完稿与 B2（84 笔 5 色）多色推进；
-2. **地瓜 RDK S600 与 π0.5 VLA 闭环**：实测板端 BPU `dinov2_nashp.hbm` 达 `2.47 ms / 1,543.41 FPS`；打通 S600 ↔ π0.5 四技能实机闭环（`3.3~3.6 Hz`）；微调 π0.5（399 条轨迹 / 34,434 帧）将未见扰动闭环成功率由 `40.0%` 提升至 `100.0%`；
-3. **高保真物理数字孪生**：基于原厂 `AirBot_P7_URDF_V5` 在 MuJoCo 500 Hz + Isaac Sim 5.1 RTX 构建 10-DOF 柔性毛笔、112×112 浅水波洗笔与双层粘弹性海绵仿真（FK `<0.54 mm`，`air_ink_events=0`）；
-4. **量子走刀与展台交付**：完成数耀量生 Metis 961-bit QUBO 接入与 14-bit Ising 自适应量化（空移降低 `57.1%~61.2%`）；部署平板全屏 Kiosk、58 句静态神经网络语音、12 枚实刻闲章图鉴、80×200 cm 易拉宝及本仓库纯静态 GitHub Pages 线上体验版。
+### 2. 启动本地仿真与运笔回放工作台
+```bash
+python main.py serve --port 8080
+# 浏览器访问 http://127.0.0.1:8080/
+```
 
-### 3. 团队分工（Embodied+ · 中国科学院大学 · 展台 A区 08）
-- **陈可为（队长）**：系统总体架构、AIRBOT P7+G2P 多色水彩真机标定与闭环控制、RDK S600 与 π0.5 VLA 联调、高保真物理数字孪生、Metis 量子优化与平板端/展台全栈交付。
-- **龙垭宇（队员）**：真机调色洗笔工艺配合、机械臂示教与现场测试、展台交互体验打磨与 4K 现场素材拍摄剪辑。
+### 3. 命令行渲染与真机轨迹导出
+```bash
+# 渲染自定义书签（高保真湿画仿真）
+python main.py bookmark 夕阳 竹 燕子 小舟 --seed 1 --out out/bm_wet.png --export-json out/bm_wet.json
 
----
+# 渲染真机单原液兼容模式（flat）
+python main.py bookmark 夕阳 竹 燕子 小舟 --seed 1 --flat --out out/bm_flat.png
 
-## 九、AI-Native 研发范式记录
+# 渲染大尺幅立轴 / 斗方 / 横幅示范
+python main.py render --preset scroll_v --seed 1 --out out/scroll_v.png --export-json out/scroll_v.json
+python main.py render --preset square --seed 1 --out out/square.png
+python main.py render --preset scroll_h --seed 1 --out out/scroll_h.png
 
-本项目全程遵循**「需求拆解 → AI 辅助生成 → 人工工程复核与安全把关 → 实机定量闭环验收」**流程：
-- **安全边界人工把关**：所有涉及机械臂运动轨迹、3 点斜面补偿、夹持力（`F=20.0`）与洗笔深度（`Z=-10.00 mm`）的代码，均先经人工复核限位与软锁，再在真机分阶段低速点动验证，实现 69 笔 5 色零碰撞完稿；
-- **数学根因联合定位**：接入数耀量生 Metis 遇到 14-bit Ising 硬件位宽溢出时，人工定位行和上界数学约束并指导 AI 实现等比例自适应量化，云端实测空移下降 `61.2%`；
-- **多代理定量验收**：仿真与 VLA 流水线每一步均以定量硬指标（FK `<0.54 mm`、`air_ink_events=0`、未见扰动成功率 `40.0% → 100.0%`）验收；静态语音、印章抠图与易拉宝排版均经真机与目视核验。
+# 生成全 33 种母题图鉴拼图
+python main.py catalog --out out/catalog
+
+# 运行性能与安全校验基准测试
+python main.py bench
+```
+
+### 4. 运行自动化测试
+```bash
+python -m unittest discover -s tests -v
+```

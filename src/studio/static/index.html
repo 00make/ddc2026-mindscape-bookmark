@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>水墨国画仿真与真机轨迹工作台</title>
+<style>
+  :root {
+    --paper: #f3ecdc; --card: #fbf7ee; --ink: #2b231d; --ink2: #68594b; --ink3: #998977;
+    --line: #dcd0b8; --seal: #ad3428; --teal: #1d646b; --teal-soft: #eaf1ef;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px; padding: 12px 22px;
+    border-bottom: 1px solid var(--line); background: #efe6d3;
+  }
+  header h1 {
+    margin: 0; font-family: "STKaiti", "KaiTi", serif; font-weight: 500;
+    font-size: 24px; letter-spacing: 0.12em;
+  }
+  header .sub { color: var(--ink2); font-size: 13px; }
+  .layout {
+    display: grid; grid-template-columns: 310px minmax(0, 1fr) 290px;
+    gap: 18px; padding: 16px 20px; height: calc(100vh - 54px);
+  }
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px; overflow: auto;
+  }
+  h3 {
+    margin: 0 0 10px; font-size: 14px; color: var(--ink2);
+    border-bottom: 1px dashed var(--line); padding-bottom: 6px;
+  }
+  .section { margin-bottom: 16px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .tab {
+    padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px;
+    background: #fff; cursor: pointer; font: inherit; color: var(--ink);
+  }
+  .tab.active { background: var(--ink); color: #f9f3e7; border-color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip {
+    padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px;
+    background: #fff; cursor: pointer; font-size: 13px; color: var(--ink);
+  }
+  .chip.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .row label { min-width: 72px; color: var(--ink2); font-size: 13px; }
+  select, input[type=number] {
+    flex: 1; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; font: inherit; color: var(--ink);
+  }
+  .btn {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; cursor: pointer; font: inherit; color: var(--ink); margin-top: 6px;
+  }
+  .btn.primary { background: var(--seal); color: #fff; border-color: #8f261c; font-weight: 500; }
+  .btn.teal { background: var(--teal); color: #fff; border-color: #154a4f; }
+  .btn:disabled { opacity: 0.55; cursor: wait; }
+
+  .stage-wrap {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    background: #ebe2ce; border: 1px solid var(--line); border-radius: 10px; padding: 14px; overflow: auto;
+  }
+  .stage-bar {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+    width: 100%; justify-content: center; flex-wrap: wrap;
+  }
+  .stage-bar .seg {
+    display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: #fff;
+  }
+  .stage-bar .seg button {
+    border: 0; background: transparent; padding: 6px 12px; cursor: pointer; font: inherit; color: var(--ink2);
+  }
+  .stage-bar .seg button.active { background: var(--ink); color: #fff; }
+  .canvas-box {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    background: #f6f0e2; padding: 10px; border: 1px solid #d7cbb3;
+    box-shadow: 0 12px 28px rgba(55, 40, 25, 0.16); max-width: 100%;
+  }
+  .canvas-box img, .canvas-box canvas {
+    max-height: calc(100vh - 158px); max-width: 100%; display: block;
+  }
+  .hidden { display: none !important; }
+
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .kpi {
+    background: #f5eee0; border: 1px solid #e3d7be; border-radius: 8px;
+    padding: 8px 10px; text-align: center;
+  }
+  .kpi b { display: block; font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .kpi b.accent { color: var(--teal); }
+  .kpi span { font-size: 11.5px; color: var(--ink3); }
+  .badge-ok {
+    padding: 7px 10px; border-radius: 7px; background: var(--teal-soft);
+    border: 1px solid #b9d2ce; color: var(--teal); font-size: 12.5px; margin-bottom: 10px;
+  }
+  .badge-err {
+    padding: 7px 10px; border-radius: 7px; background: #fbe9e7;
+    border: 1px solid #e0a7a0; color: #9c2b20; font-size: 12.5px; margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>水墨国画仿真与真机轨迹工作台</h1>
+  <span class="sub">宣纸湿度场 · 中/侧锋椭圆足迹 · 严格真机安全围栏</span>
+</header>
+
+<div class="layout">
+  <!-- Left controls -->
+  <aside class="panel">
+    <div class="section">
+      <h3>构图方式</h3>
+      <div class="tabs">
+        <button class="tab active" id="tab-bookmark">自由书签组合</button>
+        <button class="tab" id="tab-preset">多画幅示范</button>
+      </div>
+
+      <div id="pane-preset" class="hidden">
+        <div class="row">
+          <label>选择示范</label>
+          <select id="sel-preset"></select>
+        </div>
+      </div>
+
+      <div id="pane-bookmark">
+        <div class="section" id="motif-pickers"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>物理工艺与印章</h3>
+      <div class="row">
+        <label>仿真模式</label>
+        <select id="sel-mode">
+          <option value="wet">高保真湿画仿真（含水渗化/破墨）</option>
+          <option value="flat">真机单原液模式（flat 兼容）</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>随机种子</label>
+        <input type="number" id="inp-seed" value="1" min="0" max="9999">
+      </div>
+      <div class="row">
+        <label>篆刻印章</label>
+        <select id="sel-seal">
+          <option value="">不盖印</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>参考线</label>
+        <label style="min-width:auto;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="chk-guides"> 显示安全框 / 孔位
+        </label>
+      </div>
+      <button class="btn primary" id="btn-render">重新渲染与排程</button>
+    </div>
+  </aside>
+
+  <!-- Center canvas -->
+  <main class="stage-wrap">
+    <div class="stage-bar">
+      <div class="seg">
+        <button id="view-img" class="active">宣纸仿真成画</button>
+        <button id="view-replay">逐笔运笔回放</button>
+      </div>
+      <div id="replay-ctrls" class="hidden" style="display:flex;align-items:center;gap:8px;">
+        <button class="chip" id="btn-play-pause">重播</button>
+        <label style="font-size:12.5px;color:var(--ink2);display:flex;align-items:center;gap:4px;">
+          <input type="checkbox" id="chk-air" checked> 显示抬笔空移
+        </label>
+        <select id="sel-speed" style="flex:0;padding:4px 6px;font-size:12.5px;">
+          <option value="1">1× 速</option>
+          <option value="3" selected>3× 速</option>
+          <option value="8">8× 速</option>
+        </select>
+        <span id="replay-prog" style="font-size:12.5px;color:var(--ink2);"></span>
+      </div>
+    </div>
+
+    <div class="canvas-box">
+      <img id="img-out" alt="渲染预览">
+      <canvas id="cvs-replay" class="hidden"></canvas>
+    </div>
+  </main>
+
+  <!-- Right stats & export -->
+  <aside class="panel">
+    <h3>真机执行检验与统计</h3>
+    <div id="val-box" class="badge-ok">等待渲染…</div>
+    <div class="kpi-grid">
+      <div class="kpi"><b id="k-strokes">—</b><span>总笔触数</span></div>
+      <div class="kpi"><b id="k-wash">—</b><span>洗笔换色次数</span></div>
+      <div class="kpi"><b id="k-dip">—</b><span>蘸墨次数</span></div>
+      <div class="kpi"><b id="k-draw">—</b><span>实绘总长 (mm)</span></div>
+      <div class="kpi"><b id="k-air" class="accent">—</b><span>空移优化 (mm)</span></div>
+      <div class="kpi"><b id="k-time">—</b><span>预估真机耗时</span></div>
+    </div>
+
+    <div class="section">
+      <h3>成果导出</h3>
+      <button class="btn teal" id="btn-dl-png" disabled>下载高清 PNG</button>
+      <button class="btn" id="btn-dl-json" disabled>导出真机轨迹 JSON</button>
+    </div>
+    <div style="font-size:12px;color:var(--ink3);line-height:1.6;">
+      所有可见笔墨均严格对应机械臂可执行轨迹，包含毫米坐标、下压曲线、侧锋倾角、蘸墨与洗笔信号。
+    </div>
+  </aside>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const S = {
+  kind: "bookmark",
+  preset: "scroll_v",
+  picks: { sky: "夕阳", plant: "竹", creature: "燕子", ground: "小舟" },
+  lastMeta: null,
+  view: "img",
+  rafId: 0,
+  replayIdx: 0,
+  playing: false,
+};
+
+async function init() {
+  const cat = await fetch("/api/catalog").then((r) => r.json());
+  const selPreset = $("#sel-preset");
+  Object.values(cat.presets).forEach((p) => {
+    const o = document.createElement("option");
+    o.value = p.name; o.textContent = p.title;
+    if (p.name === "scroll_v") o.selected = true;
+    selPreset.appendChild(o);
+  });
+
+  const selSeal = $("#sel-seal");
+  (cat.seals || []).forEach((s) => {
+    const o = document.createElement("option");
+    o.value = s; o.textContent = s;
+    selSeal.appendChild(o);
+  });
+
+  const pickWrap = $("#motif-pickers");
+  ["sky", "plant", "creature", "ground"].forEach((c) => {
+    const box = document.createElement("div");
+    box.style.marginBottom = "10px";
+    const lbl = document.createElement("div");
+    lbl.style.cssText = "font-size:12.5px;color:var(--ink2);margin-bottom:4px;";
+    lbl.textContent = cat.cat_zh[c] || c;
+    box.appendChild(lbl);
+    const chips = document.createElement("div");
+    chips.className = "chips";
+    (cat.catalog[c] || []).forEach((name) => {
+      const b = document.createElement("button");
+      b.className = "chip" + (S.picks[c] === name ? " active" : "");
+      b.textContent = name;
+      b.onclick = () => {
+        S.picks[c] = name;
+        chips.querySelectorAll(".chip").forEach((x) => x.classList.toggle("active", x === b));
+        doRender();
+      };
+      chips.appendChild(b);
+    });
+    box.appendChild(chips);
+    pickWrap.appendChild(box);
+  });
+
+  $("#tab-bookmark").onclick = () => switchKind("bookmark");
+  $("#tab-preset").onclick = () => switchKind("preset");
+  $("#sel-preset").onchange = () => { S.preset = $("#sel-preset").value; doRender(); };
+  $("#sel-mode").onchange = doRender;
+  $("#sel-seal").onchange = doRender;
+  $("#chk-guides").onchange = doRender;
+  $("#btn-render").onclick = doRender;
+  $("#view-img").onclick = () => switchView("img");
+  $("#view-replay").onclick = () => switchView("replay");
+  $("#btn-play-pause").onclick = () => startReplay();
+  $("#btn-dl-png").onclick = () => S.lastMeta && window.open(S.lastMeta.image_url, "_blank");
+  $("#btn-dl-json").onclick = () => S.lastMeta && (location.href = S.lastMeta.export_url);
+
+  await doRender();
+}
+
+function switchKind(k) {
+  S.kind = k;
+  $("#tab-bookmark").classList.toggle("active", k === "bookmark");
+  $("#tab-preset").classList.toggle("active", k === "preset");
+  $("#pane-bookmark").classList.toggle("hidden", k !== "bookmark");
+  $("#pane-preset").classList.toggle("hidden", k !== "preset");
+  doRender();
+}
+
+function switchView(v) {
+  S.view = v;
+  $("#view-img").classList.toggle("active", v === "img");
+  $("#view-replay").classList.toggle("active", v === "replay");
+  $("#img-out").classList.toggle("hidden", v !== "img");
+  $("#cvs-replay").classList.toggle("hidden", v !== "replay");
+  $("#replay-ctrls").classList.toggle("hidden", v !== "replay");
+  if (v === "replay") startReplay();
+  else stopReplay();
+}
+
+async function doRender() {
+  const btn = $("#btn-render");
+  btn.disabled = true;
+  try {
+    const body = {
+      kind: S.kind,
+      preset: S.preset,
+      picks: S.picks,
+      seed: Number($("#inp-seed").value || 1),
+      flat: $("#sel-mode").value === "flat",
+      seal: $("#sel-seal").value || null,
+      guides: $("#chk-guides").checked,
+    };
+    const meta = await fetch("/api/render", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    }).then((r) => r.json());
+    if (!meta.ok) throw new Error(meta.error || "Render failed");
+    S.lastMeta = meta;
+    $("#img-out").src = meta.image_url + "?t=" + Date.now();
+    const st = meta.stats;
+    $("#k-strokes").textContent = st.strokes_count;
+    $("#k-wash").textContent = st.wash_count + " 次";
+    $("#k-dip").textContent = st.dip_count + " 次";
+    $("#k-draw").textContent = st.draw_mm + " mm";
+    $("#k-air").textContent = `${st.air_after_mm} (-${st.air_saved_pct}%)`;
+    $("#k-time").textContent = `${(st.est_time_sec / 60).toFixed(1)} min`;
+
+    const vb = $("#val-box");
+    if (meta.validation_errors && meta.validation_errors.length) {
+      vb.className = "badge-err";
+      vb.textContent = "安全校验异常: " + meta.validation_errors[0];
+    } else {
+      vb.className = "badge-ok";
+      vb.textContent = `校验通过 (${meta.format_title} · 排程 ${st.plan_elapsed_ms} ms)`;
+    }
+    $("#btn-dl-png").disabled = false;
+    $("#btn-dl-json").disabled = false;
+    if (S.view === "replay") startReplay();
+  } catch (err) {
+    alert("渲染出错: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function stopReplay() {
+  if (S.rafId) cancelAnimationFrame(S.rafId);
+  S.rafId = 0; S.playing = false;
+}
+
+function startReplay() {
+  stopReplay();
+  const meta = S.lastMeta;
+  if (!meta) return;
+  const cvs = $("#cvs-replay");
+  const [wMm, hMm] = meta.canvas_mm;
+  const maxH = 680;
+  const scale = Math.min(maxH / hMm, 760 / wMm);
+  cvs.width = Math.round(wMm * scale);
+  cvs.height = Math.round(hMm * scale);
+  const ctx = cvs.getContext("2d");
+  ctx.fillStyle = "#f5efe1";
+  ctx.fillRect(0, 0, cvs.width, cvs.height);
+
+  // Draw safe box outline
+  const [bx0, by0, bx1, by1] = meta.safe_box_mm;
+  ctx.save();
+  ctx.strokeStyle = "rgba(180,165,140,0.45)";
+  ctx.setLineDash([4, 4]);
+  ctx.strokeRect(bx0 * scale, by0 * scale, (bx1 - bx0) * scale, (by1 - by0) * scale);
+  ctx.restore();
+
+  const strokes = meta.strokes_preview || [];
+  let idx = 0;
+  let lastEnd = null;
+  S.playing = true;
+
+  function step() {
+    if (!S.playing) return;
+    const spd = Number($("#sel-speed").value || 3);
+    for (let k = 0; k < spd && idx < strokes.length; k++, idx++) {
+      const s = strokes[idx];
+      if (!s.pts || s.pts.length < 2) continue;
+      if ($("#chk-air").checked && lastEnd) {
+        ctx.save();
+        ctx.strokeStyle = s.w_b ? "rgba(173,52,40,0.45)" : "rgba(29,100,107,0.28)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(lastEnd[0] * scale, lastEnd[1] * scale);
+        ctx.lineTo(s.pts[0][0] * scale, s.pts[0][1] * scale);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const [r, g, b] = s.rgb;
+      const alpha = s.t === "faint" ? 0.32 : s.t === "pale" ? 0.52 : s.t === "mid" ? 0.76 : 0.92;
+      ctx.strokeStyle = `rgba(${r},${g},${b},${alpha})`;
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      for (let i = 1; i < s.pts.length; i++) {
+        const wAvg = 0.5 * ((s.w[i - 1] || 1) + (s.w[i] || 1)) * scale * (1 + 0.35 * (s.tilt || 0));
+        ctx.lineWidth = Math.max(0.8, wAvg);
+        ctx.beginPath();
+        ctx.moveTo(s.pts[i - 1][0] * scale, s.pts[i - 1][1] * scale);
+        ctx.lineTo(s.pts[i][0] * scale, s.pts[i][1] * scale);
+        ctx.stroke();
+      }
+      lastEnd = s.pts[s.pts.length - 1];
+    }
+    $("#replay-prog").textContent = `${idx} / ${strokes.length}`;
+    if (idx < strokes.length) {
+      S.rafId = requestAnimationFrame(step);
+    } else {
+      S.playing = false;
+    }
+  }
+  S.rafId = requestAnimationFrame(step);
+}
+
+init();
+</script>
+</body>
+</html>

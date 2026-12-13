@@ -1,7 +1,4 @@
-# Core watercolor stroke rendering & backend server (server.py uses Python stdlib HTTP)
+# Core Chinese ink simulation, motif vector synthesis, and local studio server
 numpy>=1.24.0
 opencv-python>=4.8.0
 Pillow>=10.0.0
-
-# Optional: Static neural voice prompt regeneration (src/app/build_static_audio.py)
-edge-tts>=6.1.12
